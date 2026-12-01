@@ -20,7 +20,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
-const MCP_VERSION = "1.6.0";
+const MCP_VERSION = "1.6.1";
 const USER_AGENT = `dealflowpro-mcp/${MCP_VERSION}`;
 
 const API_KEY = process.env.DFP_API_KEY;
@@ -110,7 +110,7 @@ function formatAnalysisResult(data) {
   result += `| Metric | Value |\n|--------|-------|\n`;
   result += `| Cap Rate | ${formatPercent(m["going-in-cap-rate"])} |\n`;
   result += `| DSCR | ${m["going-in-dscr"] ?? "N/A"} |\n`;
-  result += `| Cash-on-Cash | ${formatPercent(m["cash-on-cash"])} |\n`;
+  result += `| Year-1 Cash-on-Cash | ${formatPercent(m["cash-on-cash"])} |\n`;
   result += `| Avg Cash-on-Cash | ${formatPercent(m["avg-cash-on-cash"])} |\n`;
   result += `| IRR | ${formatPercent(m.irr)} |\n`;
   result += `| Equity Multiple | ${m["equity-multiple"] ?? "N/A"}x |\n`;
@@ -143,7 +143,7 @@ function formatAnalysisResult(data) {
 // Create MCP server
 const server = new McpServer({
   name: "DealFlowPro",
-  version: "1.6.0",
+  version: "1.6.1",
 });
 
 // Tool: analyze_deal
@@ -258,7 +258,7 @@ server.registerTool(
     text += `| Metric | Value |\n|--------|-------|\n`;
     text += `| Cap Rate | ${formatPercent(km["cap-rate"])} |\n`;
     text += `| DSCR | ${km.dscr ?? "N/A"} |\n`;
-    text += `| Cash-on-Cash | ${formatPercent(km["cash-on-cash"])} |\n`;
+    text += `| Year-1 Cash-on-Cash | ${formatPercent(km["cash-on-cash"])} |\n`;
     text += `| NOI | ${formatCurrency(km.noi)} |\n`;
 
     text += `\n` + capexLine(d["assumptions-used"]);
@@ -271,7 +271,7 @@ server.registerTool(
   "reverse_calc",
   {
     title: "Reverse-Calculate Max Offer Price",
-    description: "Calculate the maximum offer price for a multifamily deal based on target return metrics. Back-solves from your desired cap rate, cash-on-cash, DSCR, and/or IRR to find what you should pay. Use this when someone asks 'what should I offer?' or 'what's the max price?'",
+    description: "Calculate the maximum offer price for a multifamily deal based on target return metrics. Back-solves from your desired cap rate, average cash-on-cash over the holding period, DSCR, and/or IRR to find what you should pay. Use this when someone asks 'what should I offer?' or 'what's the max price?'",
     annotations: {
       title: "Reverse-Calculate Max Offer Price",
       readOnlyHint: true,
@@ -287,7 +287,7 @@ server.registerTool(
     scenario: z.enum(["current", "proforma"]).optional().describe("Defaults to current. The two scenarios use your account's saved current and proforma assumptions (proforma is generally more favorable for the same deal). An assumption your account has not set makes the call fail naming it; nothing is substituted. Pass it explicitly when comparing results."),
     targets: z.object({
       "cap-rate": z.number().optional().describe("Target cap rate (e.g., 7 for 7%)"),
-      "cash-on-cash": z.number().optional().describe("Target cash-on-cash return (e.g., 8 for 8%)"),
+      "cash-on-cash": z.number().optional().describe("Target average cash-on-cash return over the holding period, not year 1 (e.g., 8 for 8%)"),
       dscr: z.number().optional().describe("Target DSCR (e.g., 1.25)"),
       irr: z.number().optional().describe("Target IRR (e.g., 15 for 15%)"),
       "price-per-unit": z.number().optional().describe("Maximum price per unit in dollars (e.g., 120000)."),
