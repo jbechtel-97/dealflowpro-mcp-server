@@ -169,7 +169,7 @@ Just ask Claude about a deal. It automatically picks the right tool.
 |--------|-------|
 | Cap Rate | 4.48% |
 | DSCR | 0.86 |
-| Cash-on-Cash | -1.95% |
+| Year-1 Cash-on-Cash | -1.95% |
 | IRR | -12.17% |
 | NOI | $89,524 |
 

@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.6.1] - 2026-11-30
+
+### Changed
+- Wording only; no number changes. The `reverse_calc` `cash-on-cash` target is described as what it solves for: the average cash-on-cash return over the holding period. The single-year result in `analyze_deal` and `score_deal` is labelled "Year-1 Cash-on-Cash".
+
 ## [1.6.0] - 2026-11-25
 
 ### Changed
