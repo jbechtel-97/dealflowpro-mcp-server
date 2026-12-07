@@ -163,6 +163,19 @@ async function runTests() {
   assert(!/\(default \d/.test(allSchemaText), "No '(default N)' assumption claims in tool schemas");
   assert(!/50% of income/.test(allSchemaText), "No '50% of income' expense assumption text");
 
+  // Every assumption key the hosted API takes is declared, and unknown keys are refused rather than dropped
+  const assumptionSchema = (name) => tools.find((t) => t.name === name)?.inputSchema?.properties?.assumptions || {};
+  const apiKeys = ["down-payment", "closing-costs", "interest-rate", "amortization-period", "vacancy-rate", "holding-period", "exit-cap-rate", "exit-closing-costs", "annual-income-growth", "annual-expense-growth", "rehab-budget", "first-mortgage-amount", "has-second-mortgage", "second-mortgage-amount", "second-mortgage-rate", "second-mortgage-amortization", "interest-only-first", "interest-only-period-first", "interest-only-second", "interest-only-period-second", "interest-basis", "second-mortgage-interest-basis"];
+  for (const name of ["analyze_deal", "reverse_calc"]) {
+    const have = Object.keys(assumptionSchema(name).properties || {});
+    assert(apiKeys.every((k) => have.includes(k)) && have.length === apiKeys.length, `Tool "${name}" declares all ${apiKeys.length} assumption keys`);
+    assert(assumptionSchema(name).additionalProperties === false, `Tool "${name}" rejects unknown assumption keys in its schema`);
+  }
+  sendJsonRpc(proc, 2, "tools/call", { name: "score_deal", arguments: { "purchase-price": 1000000, units: 10, "monthly-income": 10000, assumptions: { "vacancy-rate": 5 } } });
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const refused = parseResponses(stdout).find((r) => r.id === 2);
+  assert(/vacancy-rate|Unrecognized/i.test(JSON.stringify(refused ?? {})) && (refused?.error || refused?.result?.isError), "score_deal refuses an unsupported assumption key instead of dropping it");
+
   // Clean up
   proc.kill();
 

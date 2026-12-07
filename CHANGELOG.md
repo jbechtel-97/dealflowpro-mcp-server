@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.7.0] - 2026-12-07
+
+### Changed
+- **Numbers change (hosted API):** year 1 of the hold is today's income and expenses; growth starts in year 2. Average cash-on-cash, IRR, equity multiple, sale value and the max prices built on them are lower than before on a deal with positive growth.
+- `assumptions` now takes every key the hosted API takes (sale costs, income and expense growth, closing costs, amortization, second mortgage and interest-only settings, rehab). Before this, those keys were silently dropped and the answer used your saved assumptions. Unknown keys are now rejected.
+- `score_deal` accepts hold period, exit cap, sale costs and both growth rates, as well as the interest basis.
+
+### Fixed
+- The CapEx line reported "not included" when CapEx had been applied.
+
+### Added
+- Results list the hold, sale and growth assumptions used.
+
 ## [1.6.1] - 2026-11-30
 
 ### Changed

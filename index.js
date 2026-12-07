@@ -89,11 +89,11 @@ function formatPercent(n) {
 /** One line saying which monthly CapEx the numbers used and where it came from (API assumptions-used). */
 function capexLine(u) {
   if (!u || !("capex-basis" in u)) return "";
-  if (u["monthly-capex"] === null || u["monthly-capex"] === undefined) return `**CapEx:** not included. ${u["capex-note"] || ""}\n\n`;
+  if (u["monthly-capex-total"] === null || u["monthly-capex-total"] === undefined) return `**CapEx:** not included. ${u["capex-note"] || ""}\n\n`;
   const basis = u["capex-basis"] === "account_per_unit_yearly"
     ? `your CapEx setting of ${formatCurrency(u["capex-per-unit-yearly"])}/unit/yr x ${u["capex-units"]} units / 12`
     : "the monthly-capex you gave";
-  return `**CapEx:** ${formatCurrency(u["monthly-capex"])}/mo (${basis})\n\n`;
+  return `**CapEx:** ${formatCurrency(u["monthly-capex-total"])}/mo (${basis})\n\n`;
 }
 
 function formatAnalysisResult(data) {
@@ -124,6 +124,7 @@ function formatAnalysisResult(data) {
   result += `| Total Cash Required | ${formatCurrency(f["total-cash-invested"])} |\n`;
   result += `| Loan Amount | ${formatCurrency(f["loan-amount"])} |\n\n`;
   result += capexLine(d["assumptions-used"]);
+  result += exitLine(d["assumptions-used"]);
 
   if (mo["binding-price"]) {
     result += `### Max Offer Price\n`;
@@ -140,10 +141,59 @@ function formatAnalysisResult(data) {
   return result;
 }
 
+// Assumption overrides. The key list matches the hosted API's; strict() makes a misspelled or unsupported key an error
+// instead of dropping it and answering from the account's saved value.
+const pct = (what) => z.number().optional().describe(`${what}. Omitted: your account's saved assumption`);
+const flag = (what) => z.boolean().optional().describe(`${what}. Omitted: your account's saved assumption`);
+const basis = (what) => z.enum(["365-360", "30-360"]).optional()
+  .describe(`${what} interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: your account's saved setting`);
+
+const EXIT_KEYS = {
+  "holding-period": pct("Hold period in years"),
+  "exit-cap-rate": pct("Exit cap rate percentage"),
+  "exit-closing-costs": pct("Sale closing costs, percent of sale price"),
+  "annual-income-growth": pct("Annual income growth percentage, from year 2 (year 1 is today's figures)"),
+  "annual-expense-growth": pct("Annual expense growth percentage, from year 2 (year 1 is today's figures)"),
+};
+const BASIS_KEYS = {
+  "interest-basis": basis("First mortgage"),
+  "second-mortgage-interest-basis": basis("Second mortgage"),
+};
+
+const ASSUMPTIONS = z.object({
+  "down-payment": pct("Down payment percentage"),
+  "closing-costs": pct("Purchase closing costs percentage"),
+  "interest-rate": pct("Loan interest rate percentage"),
+  "amortization-period": pct("Amortization in months"),
+  "vacancy-rate": pct("Vacancy rate percentage"),
+  ...EXIT_KEYS,
+  "rehab-budget": pct("Rehab budget in dollars"),
+  "first-mortgage-amount": pct("First mortgage amount in dollars"),
+  "has-second-mortgage": flag("Whether there is a second mortgage"),
+  "second-mortgage-amount": pct("Second mortgage amount in dollars"),
+  "second-mortgage-rate": pct("Second mortgage rate percentage"),
+  "second-mortgage-amortization": pct("Second mortgage amortization in years"),
+  "interest-only-first": flag("First mortgage is interest-only"),
+  "interest-only-period-first": pct("First mortgage interest-only period in years"),
+  "interest-only-second": flag("Second mortgage is interest-only"),
+  "interest-only-period-second": pct("Second mortgage interest-only period in years"),
+  ...BASIS_KEYS,
+}).strict().optional().describe("Override your account's saved underwriting assumptions. Omitted keys use the saved assumption; one the account has not set makes the call fail naming it, nothing is substituted. Unknown keys are rejected.");
+
+const SCORE_ASSUMPTIONS = z.object({ ...EXIT_KEYS, ...BASIS_KEYS }).strict().optional()
+  .describe("Overrides a quick score accepts: hold period, exit cap, sale costs, growth rates and interest basis. Use analyze_deal for other assumptions. Unknown keys are rejected.");
+
+/** One line naming the hold, sale and growth assumptions the numbers used (API assumptions-used). */
+function exitLine(u) {
+  if (!u || u["holding-period"] === undefined) return "";
+  const p = (v) => (v === undefined || v === null ? "N/A" : `${Math.round(v * 100) / 100}%`);
+  return `**Hold and sale:** ${u["holding-period"]} years, exit cap ${p(u["exit-cap-rate"])}, sale costs ${p(u["exit-closing-costs"])}, income growth ${p(u["annual-income-growth"])}, expense growth ${p(u["annual-expense-growth"])} (growth from year 2)\n\n`;
+}
+
 // Create MCP server
 const server = new McpServer({
   name: "DealFlowPro",
-  version: "1.6.1",
+  version: "1.7.0",
 });
 
 // Tool: analyze_deal
@@ -172,15 +222,7 @@ server.registerTool(
     "income-source": z.string().optional().describe("Where monthly-income came from, e.g. RentRoll, T12, OM, Screen. Raises the confidence rating on the result."),
     "expense-source": z.string().optional().describe("Where monthly-expenses came from, e.g. T12, OperatingStatement, OM, Screen. Raises the confidence rating on the result."),
     scenario: z.enum(["current", "proforma"]).optional().describe("Defaults to current. The two scenarios use your account's saved current and proforma assumptions (proforma is generally more favorable for the same deal). An assumption your account has not set makes the call fail naming it; nothing is substituted. Pass it explicitly when comparing results."),
-    assumptions: z.object({
-      "down-payment": z.number().optional().describe("Down payment percentage. Omitted: your account's saved assumption"),
-      "interest-rate": z.number().optional().describe("Loan interest rate percentage. Omitted: your account's saved assumption"),
-      "vacancy-rate": z.number().optional().describe("Vacancy rate percentage. Omitted: your account's saved assumption"),
-      "holding-period": z.number().optional().describe("Hold period in years. Omitted: your account's saved assumption"),
-      "exit-cap-rate": z.number().optional().describe("Exit cap rate percentage. Omitted: your account's saved assumption"),
-      "interest-basis": z.enum(["365-360", "30-360"]).optional().describe("First mortgage interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: the account's Settings default"),
-      "second-mortgage-interest-basis": z.enum(["365-360", "30-360"]).optional().describe("Second mortgage interest basis, same values"),
-    }).optional().describe("Override your account's saved underwriting assumptions. Omitted keys use the saved assumption; one the account has not set makes the call fail naming it, nothing is substituted."),
+    assumptions: ASSUMPTIONS,
     },
   },
   async (params) => {
@@ -228,10 +270,7 @@ server.registerTool(
       "property-address": z.string().optional().describe("Full street address. Drives the market data behind the DFP Score; without it the market component is understated."),
       "income-source": z.string().optional().describe("Where monthly-income came from, e.g. RentRoll, T12, OM, Screen. Raises the confidence rating on the result."),
       "expense-source": z.string().optional().describe("Where monthly-expenses came from, e.g. T12, OperatingStatement, OM, Screen. Raises the confidence rating on the result."),
-      assumptions: z.object({
-      "interest-basis": z.enum(["365-360", "30-360"]).optional().describe("First mortgage interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: the account's Settings default"),
-      "second-mortgage-interest-basis": z.enum(["365-360", "30-360"]).optional().describe("Second mortgage interest basis, same values"),
-      }).optional().describe("Only the interest basis can be overridden on a quick score (it feeds IRR and cash-on-cash); use analyze_deal for other assumptions"),
+      assumptions: SCORE_ASSUMPTIONS,
     },
   },
   async (params) => {
@@ -261,7 +300,7 @@ server.registerTool(
     text += `| Year-1 Cash-on-Cash | ${formatPercent(km["cash-on-cash"])} |\n`;
     text += `| NOI | ${formatCurrency(km.noi)} |\n`;
 
-    text += `\n` + capexLine(d["assumptions-used"]);
+    text += `\n` + capexLine(d["assumptions-used"]) + exitLine(d["assumptions-used"]);
     return { content: [{ type: "text", text }] };
   }
 );
@@ -292,15 +331,7 @@ server.registerTool(
       irr: z.number().optional().describe("Target IRR (e.g., 15 for 15%)"),
       "price-per-unit": z.number().optional().describe("Maximum price per unit in dollars (e.g., 120000)."),
     }).describe("Target return metrics — provide at least one"),
-    assumptions: z.object({
-      "down-payment": z.number().optional().describe("Omitted: your account's saved assumption"),
-      "interest-rate": z.number().optional().describe("Omitted: your account's saved assumption"),
-      "vacancy-rate": z.number().optional().describe("Omitted: your account's saved assumption"),
-      "holding-period": z.number().optional().describe("Omitted: your account's saved assumption"),
-      "exit-cap-rate": z.number().optional().describe("Omitted: your account's saved assumption"),
-      "interest-basis": z.enum(["365-360", "30-360"]).optional().describe("First mortgage interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: the account's Settings default"),
-      "second-mortgage-interest-basis": z.enum(["365-360", "30-360"]).optional().describe("Second mortgage interest basis, same values"),
-    }).optional().describe("Override your account's saved underwriting assumptions. Omitted keys use the saved assumption; one the account has not set makes the call fail naming it, nothing is substituted."),
+    assumptions: ASSUMPTIONS,
     },
   },
   async (params) => {
@@ -320,7 +351,7 @@ server.registerTool(
     const d = result.data;
 
     let text = `## Max Offer Price: ${formatCurrency(d["max-offer-price"])}\n\n`;
-    text += capexLine(d["assumptions-used"]);
+    text += capexLine(d["assumptions-used"]) + exitLine(d["assumptions-used"]);
     text += `**Binding constraint: ${d["binding-constraint"]}**\n`;
     if (d["price-per-unit"]) text += `Price per unit: ${formatCurrency(d["price-per-unit"])}\n`;
     text += `\n`;
