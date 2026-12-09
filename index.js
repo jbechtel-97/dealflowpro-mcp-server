@@ -89,7 +89,9 @@ function formatPercent(n) {
 /** One line saying which monthly CapEx the numbers used and where it came from (API assumptions-used). */
 function capexLine(u) {
   if (!u || !("capex-basis" in u)) return "";
-  if (u["monthly-capex-total"] === null || u["monthly-capex-total"] === undefined) return `**CapEx:** not included. ${u["capex-note"] || ""}\n\n`;
+  // Only an explicit null means "not included". A missing key (an older or rolled-back API) says nothing, so print nothing.
+  if (!("monthly-capex-total" in u)) return "";
+  if (u["monthly-capex-total"] === null) return `**CapEx:** not included. ${u["capex-note"] || ""}\n\n`;
   const basis = u["capex-basis"] === "account_per_unit_yearly"
     ? `your CapEx setting of ${formatCurrency(u["capex-per-unit-yearly"])}/unit/yr x ${u["capex-units"]} units / 12`
     : "the monthly-capex you gave";

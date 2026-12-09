@@ -176,6 +176,33 @@ async function runTests() {
   const refused = parseResponses(stdout).find((r) => r.id === 2);
   assert(/vacancy-rate|Unrecognized/i.test(JSON.stringify(refused ?? {})) && (refused?.error || refused?.result?.isError), "score_deal refuses an unsupported assumption key instead of dropping it");
 
+  // capexLine: "not included" only when the API says so with an explicit null; a missing key prints no CapEx line
+  const { createServer } = await import("http");
+  const capexText = async (usedBlock) => {
+    const api = createServer((req, res) => {
+      req.resume();
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ success: true, data: { "dfp-score": { score: 70, band: { label: "Good" } }, "key-metrics": {}, "assumptions-used": usedBlock } }));
+    });
+    await new Promise((r) => api.listen(0, "127.0.0.1", r));
+    const p = spawn("node", [SERVER_PATH], { env: { ...process.env, DFP_API_KEY: "test_dummy_key", DFP_API_URL: `http://127.0.0.1:${api.address().port}` }, stdio: ["pipe", "pipe", "pipe"] });
+    let out = "";
+    p.stdout.on("data", (c) => (out += c.toString()));
+    sendJsonRpc(p, 0, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test-runner", version: "1.0.0" } });
+    await new Promise((r) => setTimeout(r, 1000));
+    sendJsonRpc(p, 1, "tools/call", { name: "score_deal", arguments: { "purchase-price": 1000000, units: 10, "monthly-income": 10000 } });
+    await new Promise((r) => setTimeout(r, 1000));
+    p.kill();
+    api.close();
+    return JSON.stringify(parseResponses(out).find((r) => r.id === 1) ?? {});
+  };
+  const withKey = await capexText({ "capex-basis": "monthly_capex_given", "monthly-capex-total": 500 });
+  assert(withKey.includes("CapEx:** $500/mo"), "capexLine prints the monthly CapEx when the API sends it");
+  const explicitNull = await capexText({ "capex-basis": "none", "monthly-capex-total": null, "capex-note": "no CapEx entered" });
+  assert(explicitNull.includes("CapEx:** not included"), "capexLine says not included when the API sends an explicit null");
+  const keyMissing = await capexText({ "capex-basis": "monthly_capex_given" });
+  assert(keyMissing.includes("DFP Score: 70") && !keyMissing.includes("CapEx:**"), "capexLine prints nothing (not \"not included\") when the API omits monthly-capex-total");
+
   // Clean up
   proc.kill();
 
