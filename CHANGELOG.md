@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.7.1] - 2026-12-09
+
+### Fixed
+- The CapEx line says "not included" only when the API sends an explicit null; when the key is missing it prints nothing.
+
 ## [1.7.0] - 2026-12-07
 
 ### Changed
