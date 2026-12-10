@@ -63,11 +63,11 @@ DealFlowPro is built to slot into AI eval pipelines and production AI stacks. Th
 
 | Tier | Daily limit | Monthly | Cost |
 |------|------------:|--------:|-----:|
-| Free | 5 requests, lifetime | — | free, no card |
-| Pay-as-you-go | balance-based | per credits | $1/request |
 | Essentials | 50 req/day | ~1,500 | $79/mo |
 | Premium | 200 req/day | ~6,000 | $149/mo |
 | Enterprise | 1,000 req/day | ~30,000 | $399/mo |
+
+DealFlowPro is invite-only. Free keys and pay-as-you-go credits are no longer offered; keys and balances already issued keep working.
 
 Rate limit headers (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`) returned on every response. 429 responses include `Retry-After`.
 
@@ -119,7 +119,7 @@ anthropic-beta: mcp-client-2025-11-20
 }
 ```
 
-Get a Bearer key (free 5-request key, no card, or pay-as-you-go credits) at [dealflowpro.io/api](https://dealflowpro.io/api).
+Your Bearer key is in your DealFlowPro account settings. No account yet? DealFlowPro is invite-only: [request access](https://dealflowpro.io/).
 
 Full setup details + Connected Apps revocation: [dealflowpro.io/api/docs#mcp](https://dealflowpro.io/api/docs/#mcp).
 
@@ -127,7 +127,7 @@ Full setup details + Connected Apps revocation: [dealflowpro.io/api/docs#mcp](ht
 
 Use this anywhere you want the MCP server running locally instead of remote — or for a client that has no remote-URL path of its own. Claude Desktop supports both: remote via Settings → Connectors, or the local config below.
 
-**1. Get an API key.** Visit [dealflowpro.io/api](https://dealflowpro.io/api) to claim a free 5-request key (no card) or buy pay-as-you-go credits. Delivered by email.
+**1. Get an API key.** It is in your DealFlowPro account settings. No account yet? DealFlowPro is invite-only: [request access](https://dealflowpro.io/).
 
 **2. Add to your client.**
 
@@ -183,7 +183,6 @@ Full REST API docs at [dealflowpro.io/api/docs](https://dealflowpro.io/api/docs/
 
 ## Pricing
 
-- **Pay-as-you-go:** $1/API request, starting at $5
 - **Essentials:** 50 API requests/day included ($79/mo)
 - **Premium:** 200 requests/day + reverse calculator ($149/mo)
 - **Enterprise:** 1,000 requests/day ($399/mo)

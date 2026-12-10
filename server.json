@@ -17,7 +17,7 @@
       },
       "environmentVariables": [
         {
-          "description": "Your DealFlowPro API key (get one at dealflowpro.io/api/)",
+          "description": "Your DealFlowPro API key (in your account settings; invite-only)",
           "isRequired": true,
           "format": "string",
           "isSecret": true,

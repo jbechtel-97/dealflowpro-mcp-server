@@ -28,7 +28,7 @@
   "user_config": {
     "DFP_API_KEY": {
       "title": "DealFlowPro API Key",
-      "description": "Your DealFlowPro API key (starts with dfp_sk_). Get one at https://dealflowpro.io/api/",
+      "description": "Your DealFlowPro API key (starts with dfp_sk_). In your DealFlowPro account settings; access is by request at https://dealflowpro.io/",
       "type": "string",
       "required": true
     }

@@ -5,7 +5,7 @@ startCommand:
     properties:
       DFP_API_KEY:
         type: string
-        description: "Your DealFlowPro API key (starts with dfp_sk_). Get one at https://dealflowpro.io/api/"
+        description: "Your DealFlowPro API key (starts with dfp_sk_). In your DealFlowPro account settings; access is by request at https://dealflowpro.io/"
     required:
       - DFP_API_KEY
   commandFunction: |-
