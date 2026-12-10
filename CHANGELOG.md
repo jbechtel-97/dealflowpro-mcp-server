@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.7.2] - 2026-12-09
+
+### Changed
+- DealFlowPro is invite-only. Docs and setting descriptions no longer offer free API keys or pay-as-you-go credits; keys and balances already issued keep working.
+
 ## [1.7.1] - 2026-12-09
 
 ### Fixed

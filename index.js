@@ -195,7 +195,7 @@ function exitLine(u) {
 // Create MCP server
 const server = new McpServer({
   name: "DealFlowPro",
-  version: "1.7.1",
+  version: "1.7.2",
 });
 
 // Tool: analyze_deal
