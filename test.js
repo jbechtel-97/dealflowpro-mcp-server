@@ -188,18 +188,31 @@ async function runTests() {
     const p = spawn("node", [SERVER_PATH], { env: { ...process.env, DFP_API_KEY: "test_dummy_key", DFP_API_URL: `http://127.0.0.1:${api.address().port}` }, stdio: ["pipe", "pipe", "pipe"] });
     let out = "";
     p.stdout.on("data", (c) => (out += c.toString()));
-    sendJsonRpc(p, 0, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test-runner", version: "1.0.0" } });
-    await new Promise((r) => setTimeout(r, 1000));
-    sendJsonRpc(p, 1, "tools/call", { name: "score_deal", arguments: { "purchase-price": 1000000, units: 10, "monthly-income": 10000 } });
-    await new Promise((r) => setTimeout(r, 1000));
-    p.kill();
-    api.close();
-    return JSON.stringify(parseResponses(out).find((r) => r.id === 1) ?? {});
+    // Wait for each response by its id instead of a fixed sleep, and always stop the child and the mock server.
+    const waitFor = async (id) => {
+      for (let i = 0; i < 100; i++) {
+        const hit = parseResponses(out).find((r) => r.id === id);
+        if (hit) return hit;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return undefined;
+    };
+    try {
+      sendJsonRpc(p, 0, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test-runner", version: "1.0.0" } });
+      await waitFor(0);
+      sendJsonRpc(p, 1, "tools/call", { name: "score_deal", arguments: { "purchase-price": 1000000, units: 10, "monthly-income": 10000 } });
+      return JSON.stringify((await waitFor(1)) ?? {});
+    } finally {
+      p.kill();
+      api.close();
+    }
   };
   const withKey = await capexText({ "capex-basis": "monthly_capex_given", "monthly-capex-total": 500 });
   assert(withKey.includes("CapEx:** $500/mo"), "capexLine prints the monthly CapEx when the API sends it");
   const explicitNull = await capexText({ "capex-basis": "none", "monthly-capex-total": null, "capex-note": "no CapEx entered" });
   assert(explicitNull.includes("CapEx:** not included"), "capexLine says not included when the API sends an explicit null");
+  const emptyNote = await capexText({ "capex-basis": "none", "monthly-capex-total": null });
+  assert(emptyNote.includes("CapEx:** not included.\\n\\n") && !emptyNote.includes("not included. \\n"), "capexLine leaves no trailing space when capex-note is empty");
   const keyMissing = await capexText({ "capex-basis": "monthly_capex_given" });
   assert(keyMissing.includes("DFP Score: 70") && !keyMissing.includes("CapEx:**"), "capexLine prints nothing (not \"not included\") when the API omits monthly-capex-total");
 
