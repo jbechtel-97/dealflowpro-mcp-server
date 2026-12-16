@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.7.3] - 2026-12-16
+
+### Fixed
+- The capex line no longer ends with a stray space when the capex note is empty. Test hardening only otherwise.
+
 ## [1.7.2] - 2026-12-09
 
 ### Changed
