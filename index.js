@@ -91,7 +91,7 @@ function capexLine(u) {
   if (!u || !("capex-basis" in u)) return "";
   // Only an explicit null means "not included". A missing key (an older or rolled-back API) says nothing, so print nothing.
   if (!("monthly-capex-total" in u)) return "";
-  if (u["monthly-capex-total"] === null) return `**CapEx:** not included. ${u["capex-note"] || ""}\n\n`;
+  if (u["monthly-capex-total"] === null) return `${`**CapEx:** not included. ${u["capex-note"] || ""}`.trimEnd()}\n\n`;
   const basis = u["capex-basis"] === "account_per_unit_yearly"
     ? `your CapEx setting of ${formatCurrency(u["capex-per-unit-yearly"])}/unit/yr x ${u["capex-units"]} units / 12`
     : "the monthly-capex you gave";
