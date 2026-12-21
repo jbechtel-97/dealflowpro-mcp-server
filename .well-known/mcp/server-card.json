@@ -1,74 +1,454 @@
 {
   "serverInfo": {
     "name": "dealflowpro-mcp",
-    "version": "1.4.0"
+    "version": "1.7.3"
   },
   "tools": [
     {
       "name": "analyze_deal",
-      "description": "Analyze a multifamily real estate deal. Returns cap rate, cash-on-cash, DSCR, IRR, DFP Score (0-100), max offer price, and full financial projections.",
+      "description": "Analyze a multifamily real estate deal. Returns cap rate, cash-on-cash, DSCR, IRR, DFP Score (0-100), max offer price, and full financial projections. Use this when someone asks about analyzing a property, evaluating a deal, or running the numbers on a multifamily investment.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
-          "purchase_price": { "type": "number", "description": "Asking/purchase price in dollars" },
-          "units": { "type": "number", "description": "Number of apartment units" },
-          "monthly_income": { "type": "number", "description": "Total monthly rental income in dollars" },
-          "monthly_expenses": { "type": "number", "description": "Total monthly operating expenses in dollars" },
-          "property_address": { "type": "string", "description": "Property location (city, state)" },
-          "year_built": { "type": "number", "description": "Year the property was built" }
+          "purchase-price": {
+            "type": "number",
+            "description": "Asking/purchase price in dollars"
+          },
+          "units": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Number of apartment units (required). Turns your account's CapEx ($/unit/yr) setting into the monthly CapEx reserve."
+          },
+          "monthly-capex": {
+            "description": "Monthly CapEx reserve in dollars for this deal, used as-is. Omitted: your account's CapEx ($/unit/yr) setting x units / 12.",
+            "type": "number"
+          },
+          "monthly-income": {
+            "type": "number",
+            "description": "Total monthly rental income in dollars"
+          },
+          "monthly-expenses": {
+            "description": "Total monthly operating expenses in dollars. Omitted: NO expenses are assumed, so NOI and every ratio built on it (cap rate, cash-on-cash, DSCR, IRR, DFP Score) are withheld, with the reason; nothing is estimated. A typed 0 is a value (zero expenses), not omission.",
+            "type": "number"
+          },
+          "property-address": {
+            "description": "Full street address. Drives the market data behind the DFP Score; without it the market component is understated.",
+            "type": "string"
+          },
+          "year-built": {
+            "description": "Year the property was built",
+            "type": "number"
+          },
+          "income-source": {
+            "description": "Where monthly-income came from, e.g. RentRoll, T12, OM, Screen. Raises the confidence rating on the result.",
+            "type": "string"
+          },
+          "expense-source": {
+            "description": "Where monthly-expenses came from, e.g. T12, OperatingStatement, OM, Screen. Raises the confidence rating on the result.",
+            "type": "string"
+          },
+          "scenario": {
+            "description": "Defaults to current. The two scenarios use your account's saved current and proforma assumptions (proforma is generally more favorable for the same deal). An assumption your account has not set makes the call fail naming it; nothing is substituted. Pass it explicitly when comparing results.",
+            "type": "string",
+            "enum": [
+              "current",
+              "proforma"
+            ]
+          },
+          "assumptions": {
+            "description": "Override your account's saved underwriting assumptions. Omitted keys use the saved assumption; one the account has not set makes the call fail naming it, nothing is substituted. Unknown keys are rejected.",
+            "type": "object",
+            "properties": {
+              "down-payment": {
+                "description": "Down payment percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "closing-costs": {
+                "description": "Purchase closing costs percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "interest-rate": {
+                "description": "Loan interest rate percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "amortization-period": {
+                "description": "Amortization in months. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "vacancy-rate": {
+                "description": "Vacancy rate percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "holding-period": {
+                "description": "Hold period in years. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "exit-cap-rate": {
+                "description": "Exit cap rate percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "exit-closing-costs": {
+                "description": "Sale closing costs, percent of sale price. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "annual-income-growth": {
+                "description": "Annual income growth percentage, from year 2 (year 1 is today's figures). Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "annual-expense-growth": {
+                "description": "Annual expense growth percentage, from year 2 (year 1 is today's figures). Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "rehab-budget": {
+                "description": "Rehab budget in dollars. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "first-mortgage-amount": {
+                "description": "First mortgage amount in dollars. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "has-second-mortgage": {
+                "description": "Whether there is a second mortgage. Omitted: your account's saved assumption",
+                "type": "boolean"
+              },
+              "second-mortgage-amount": {
+                "description": "Second mortgage amount in dollars. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "second-mortgage-rate": {
+                "description": "Second mortgage rate percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "second-mortgage-amortization": {
+                "description": "Second mortgage amortization in years. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "interest-only-first": {
+                "description": "First mortgage is interest-only. Omitted: your account's saved assumption",
+                "type": "boolean"
+              },
+              "interest-only-period-first": {
+                "description": "First mortgage interest-only period in years. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "interest-only-second": {
+                "description": "Second mortgage is interest-only. Omitted: your account's saved assumption",
+                "type": "boolean"
+              },
+              "interest-only-period-second": {
+                "description": "Second mortgage interest-only period in years. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "interest-basis": {
+                "description": "First mortgage interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: your account's saved setting",
+                "type": "string",
+                "enum": [
+                  "365-360",
+                  "30-360"
+                ]
+              },
+              "second-mortgage-interest-basis": {
+                "description": "Second mortgage interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: your account's saved setting",
+                "type": "string",
+                "enum": [
+                  "365-360",
+                  "30-360"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
         },
-        "required": ["purchase_price", "monthly_income"]
+        "required": [
+          "purchase-price",
+          "units",
+          "monthly-income"
+        ]
       }
     },
     {
       "name": "score_deal",
-      "description": "Quick-score a multifamily deal on the DFP 0-100 scale. Returns the DFP Score with quality grade. Faster than full analysis.",
+      "description": "Quick-score a multifamily deal on the DFP 0-100 scale. Returns the DFP Score and key metrics. Faster than full analysis — use this for quick screening.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
-          "purchase_price": { "type": "number", "description": "Asking/purchase price in dollars" },
-          "units": { "type": "number", "description": "Number of apartment units" },
-          "monthly_income": { "type": "number", "description": "Total monthly rental income in dollars" },
-          "monthly_expenses": { "type": "number", "description": "Total monthly operating expenses in dollars" },
-          "property_address": { "type": "string", "description": "Property location" }
+          "purchase-price": {
+            "type": "number",
+            "description": "Asking/purchase price in dollars"
+          },
+          "units": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Number of apartment units (required). Turns your account's CapEx ($/unit/yr) setting into the monthly CapEx reserve."
+          },
+          "monthly-capex": {
+            "description": "Monthly CapEx reserve in dollars for this deal, used as-is. Omitted: your account's CapEx ($/unit/yr) setting x units / 12.",
+            "type": "number"
+          },
+          "monthly-income": {
+            "type": "number",
+            "description": "Total monthly rental income in dollars"
+          },
+          "monthly-expenses": {
+            "description": "Total monthly operating expenses in dollars. Omitted: NO expenses are assumed, so NOI and the ratios built on it are withheld, with the reason; nothing is estimated. A typed 0 is a value (zero expenses).",
+            "type": "number"
+          },
+          "property-address": {
+            "description": "Full street address. Drives the market data behind the DFP Score; without it the market component is understated.",
+            "type": "string"
+          },
+          "income-source": {
+            "description": "Where monthly-income came from, e.g. RentRoll, T12, OM, Screen. Raises the confidence rating on the result.",
+            "type": "string"
+          },
+          "expense-source": {
+            "description": "Where monthly-expenses came from, e.g. T12, OperatingStatement, OM, Screen. Raises the confidence rating on the result.",
+            "type": "string"
+          },
+          "assumptions": {
+            "description": "Overrides a quick score accepts: hold period, exit cap, sale costs, growth rates and interest basis. Use analyze_deal for other assumptions. Unknown keys are rejected.",
+            "type": "object",
+            "properties": {
+              "holding-period": {
+                "description": "Hold period in years. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "exit-cap-rate": {
+                "description": "Exit cap rate percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "exit-closing-costs": {
+                "description": "Sale closing costs, percent of sale price. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "annual-income-growth": {
+                "description": "Annual income growth percentage, from year 2 (year 1 is today's figures). Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "annual-expense-growth": {
+                "description": "Annual expense growth percentage, from year 2 (year 1 is today's figures). Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "interest-basis": {
+                "description": "First mortgage interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: your account's saved setting",
+                "type": "string",
+                "enum": [
+                  "365-360",
+                  "30-360"
+                ]
+              },
+              "second-mortgage-interest-basis": {
+                "description": "Second mortgage interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: your account's saved setting",
+                "type": "string",
+                "enum": [
+                  "365-360",
+                  "30-360"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
         },
-        "required": ["purchase_price", "monthly_income"]
+        "required": [
+          "purchase-price",
+          "units",
+          "monthly-income"
+        ]
       }
     },
     {
       "name": "reverse_calc",
-      "description": "Calculate the maximum offer price for a multifamily deal based on target return metrics. Back-solves from desired cap rate, cash-on-cash, DSCR, and/or IRR.",
+      "description": "Calculate the maximum offer price for a multifamily deal based on target return metrics. Back-solves from your desired cap rate, average cash-on-cash over the holding period, DSCR, and/or IRR to find what you should pay. Use this when someone asks 'what should I offer?' or 'what's the max price?'",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
-          "monthly_income": { "type": "number", "description": "Total monthly rental income in dollars" },
-          "monthly_expenses": { "type": "number", "description": "Total monthly operating expenses in dollars" },
-          "units": { "type": "number", "description": "Number of apartment units" },
+          "monthly-income": {
+            "type": "number",
+            "description": "Total monthly rental income in dollars"
+          },
+          "monthly-expenses": {
+            "description": "Total monthly operating expenses in dollars. Omitted: NO expenses are assumed, so NOI and the ratios built on it are withheld, with the reason; nothing is estimated. A typed 0 is a value (zero expenses).",
+            "type": "number"
+          },
+          "units": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Number of apartment units (required). Turns your account's CapEx ($/unit/yr) setting into the monthly CapEx reserve."
+          },
+          "monthly-capex": {
+            "description": "Monthly CapEx reserve in dollars for this deal, used as-is. Omitted: your account's CapEx ($/unit/yr) setting x units / 12.",
+            "type": "number"
+          },
+          "scenario": {
+            "description": "Defaults to current. The two scenarios use your account's saved current and proforma assumptions (proforma is generally more favorable for the same deal). An assumption your account has not set makes the call fail naming it; nothing is substituted. Pass it explicitly when comparing results.",
+            "type": "string",
+            "enum": [
+              "current",
+              "proforma"
+            ]
+          },
           "targets": {
             "type": "object",
-            "description": "Target return metrics - provide at least one",
             "properties": {
-              "cap_rate": { "type": "number", "description": "Target cap rate (e.g., 7 for 7%)" },
-              "cash_on_cash": { "type": "number", "description": "Target cash-on-cash return (e.g., 8 for 8%)" },
-              "dscr": { "type": "number", "description": "Target DSCR (e.g., 1.25)" },
-              "irr": { "type": "number", "description": "Target IRR (e.g., 15 for 15%)" },
-              "price_per_unit": { "type": "number", "description": "Maximum price per unit in dollars (e.g., 120000). Requires units." }
-            }
+              "cap-rate": {
+                "description": "Target cap rate (e.g., 7 for 7%)",
+                "type": "number"
+              },
+              "cash-on-cash": {
+                "description": "Target average cash-on-cash return over the holding period, not year 1 (e.g., 8 for 8%)",
+                "type": "number"
+              },
+              "dscr": {
+                "description": "Target DSCR (e.g., 1.25)",
+                "type": "number"
+              },
+              "irr": {
+                "description": "Target IRR (e.g., 15 for 15%)",
+                "type": "number"
+              },
+              "price-per-unit": {
+                "description": "Maximum price per unit in dollars (e.g., 120000).",
+                "type": "number"
+              }
+            },
+            "description": "Target return metrics — provide at least one"
+          },
+          "assumptions": {
+            "description": "Override your account's saved underwriting assumptions. Omitted keys use the saved assumption; one the account has not set makes the call fail naming it, nothing is substituted. Unknown keys are rejected.",
+            "type": "object",
+            "properties": {
+              "down-payment": {
+                "description": "Down payment percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "closing-costs": {
+                "description": "Purchase closing costs percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "interest-rate": {
+                "description": "Loan interest rate percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "amortization-period": {
+                "description": "Amortization in months. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "vacancy-rate": {
+                "description": "Vacancy rate percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "holding-period": {
+                "description": "Hold period in years. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "exit-cap-rate": {
+                "description": "Exit cap rate percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "exit-closing-costs": {
+                "description": "Sale closing costs, percent of sale price. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "annual-income-growth": {
+                "description": "Annual income growth percentage, from year 2 (year 1 is today's figures). Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "annual-expense-growth": {
+                "description": "Annual expense growth percentage, from year 2 (year 1 is today's figures). Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "rehab-budget": {
+                "description": "Rehab budget in dollars. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "first-mortgage-amount": {
+                "description": "First mortgage amount in dollars. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "has-second-mortgage": {
+                "description": "Whether there is a second mortgage. Omitted: your account's saved assumption",
+                "type": "boolean"
+              },
+              "second-mortgage-amount": {
+                "description": "Second mortgage amount in dollars. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "second-mortgage-rate": {
+                "description": "Second mortgage rate percentage. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "second-mortgage-amortization": {
+                "description": "Second mortgage amortization in years. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "interest-only-first": {
+                "description": "First mortgage is interest-only. Omitted: your account's saved assumption",
+                "type": "boolean"
+              },
+              "interest-only-period-first": {
+                "description": "First mortgage interest-only period in years. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "interest-only-second": {
+                "description": "Second mortgage is interest-only. Omitted: your account's saved assumption",
+                "type": "boolean"
+              },
+              "interest-only-period-second": {
+                "description": "Second mortgage interest-only period in years. Omitted: your account's saved assumption",
+                "type": "number"
+              },
+              "interest-basis": {
+                "description": "First mortgage interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: your account's saved setting",
+                "type": "string",
+                "enum": [
+                  "365-360",
+                  "30-360"
+                ]
+              },
+              "second-mortgage-interest-basis": {
+                "description": "Second mortgage interest basis. 365-360: interest accrues at rate x 365/360 (commercial / agency convention); 30-360: every month counts as 30 days. Omitted: your account's saved setting",
+                "type": "string",
+                "enum": [
+                  "365-360",
+                  "30-360"
+                ]
+              }
+            },
+            "additionalProperties": false
           }
         },
-        "required": ["monthly_income", "targets"]
+        "required": [
+          "monthly-income",
+          "units",
+          "targets"
+        ]
       }
     },
     {
       "name": "market_data",
-      "description": "Look up market intelligence for a property address. Returns flood zone, neighborhood income relative to state median, and job growth rate.",
+      "description": "Look up market intelligence for a property address. Returns flood zone, neighborhood income relative to state median, and job growth rate. Use this when someone asks about a market, neighborhood, or location.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
-          "address": { "type": "string", "description": "Full property address including city and state" },
-          "zip": { "type": "string", "description": "ZIP code" }
+          "address": {
+            "type": "string",
+            "description": "Full property address including city and state (e.g., '2909 Burgess Dr, Charlotte, NC 28208')"
+          },
+          "zip": {
+            "description": "ZIP code (extracted from address if not provided)",
+            "type": "string"
+          }
         },
-        "required": ["address"]
+        "required": [
+          "address"
+        ]
       }
     }
   ]

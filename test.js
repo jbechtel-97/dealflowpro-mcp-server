@@ -216,6 +216,71 @@ async function runTests() {
   const keyMissing = await capexText({ "capex-basis": "monthly_capex_given" });
   assert(keyMissing.includes("DFP Score: 70") && !keyMissing.includes("CapEx:**"), "capexLine prints nothing (not \"not included\") when the API omits monthly-capex-total");
 
+  // Versions agree everywhere, and the published server card matches what the running server lists
+  const { readFileSync } = await import("fs");
+  const readJson = (f) => JSON.parse(readFileSync(join(__dirname, f), "utf8"));
+  const pkgVersion = readJson("package.json").version;
+  assert(readJson("manifest.json").version === pkgVersion, "manifest.json version matches package.json");
+  assert(readJson("server.json").version === pkgVersion && readJson("server.json").packages[0].version === pkgVersion, "server.json versions match package.json");
+  const card = readJson(".well-known/mcp/server-card.json");
+  assert(card.serverInfo.version === pkgVersion, "server card version matches package.json");
+  assert(
+    JSON.stringify(card.tools.map((t) => t.name)) === JSON.stringify(tools.map((t) => t.name)),
+    "server card lists the same tools as tools/list"
+  );
+  for (const t of tools) {
+    const c = card.tools.find((x) => x.name === t.name);
+    assert(
+      JSON.stringify(Object.keys(c?.inputSchema?.properties || {})) === JSON.stringify(Object.keys(t.inputSchema.properties || {})) &&
+        JSON.stringify(c?.inputSchema?.required || []) === JSON.stringify(t.inputSchema.required || []),
+      `server card input keys and required list for "${t.name}" match tools/list`
+    );
+  }
+
+  // callApi / formatters against a mock API: an HTML error page, and the API's withheld reason
+  const callMock = async (handler, toolName, args) => {
+    const api = createServer((req, res) => { req.resume(); handler(res); });
+    await new Promise((r) => api.listen(0, "127.0.0.1", r));
+    const p = spawn("node", [SERVER_PATH], { env: { ...process.env, DFP_API_KEY: "test_dummy_key", DFP_API_URL: `http://127.0.0.1:${api.address().port}` }, stdio: ["pipe", "pipe", "pipe"] });
+    let out = "";
+    p.stdout.on("data", (c) => (out += c.toString()));
+    const waitFor = async (id) => {
+      for (let i = 0; i < 100; i++) {
+        const hit = parseResponses(out).find((r) => r.id === id);
+        if (hit) return hit;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return undefined;
+    };
+    try {
+      sendJsonRpc(p, 0, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test-runner", version: "1.0.0" } });
+      await waitFor(0);
+      sendJsonRpc(p, 1, "tools/call", { name: toolName, arguments: args });
+      return JSON.stringify((await waitFor(1)) ?? {});
+    } finally {
+      p.kill();
+      api.close();
+    }
+  };
+  const json = (res, body, status = 200) => { res.statusCode = status; res.setHeader("content-type", "application/json"); res.end(JSON.stringify(body)); };
+  const dealArgs = { "purchase-price": 1000000, units: 10, "monthly-income": 10000 };
+
+  const html503 = await callMock((res) => { res.statusCode = 503; res.setHeader("content-type", "text/html"); res.end("<!DOCTYPE html><html>down</html>"); }, "score_deal", dealArgs);
+  assert(html503.includes("DFP API unavailable (status 503)") && !html503.includes("DOCTYPE") && !/not valid JSON/i.test(html503), "an HTML 503 page reads as 'unavailable (status 503)', not a JSON parse error");
+  const objErr = await callMock((res) => json(res, { success: false, error: { code: "x", detail: 1 } }, 400), "score_deal", dealArgs);
+  assert(!objErr.includes("[object Object]"), "an error object without a message is not printed as [object Object]");
+
+  const withheldMsg = "No operating expenses were provided, so NOI is withheld.";
+  const wScore = await callMock((res) => json(res, { success: true, data: { "dfp-score": { score: null, band: null }, "key-metrics": {}, withheld: { reason: "expenses-not-provided", message: withheldMsg } } }), "score_deal", dealArgs);
+  assert(wScore.includes("**Withheld:** " + withheldMsg), "score_deal prints the API's withheld message");
+  const wAnalyze = await callMock((res) => json(res, { success: true, data: { "dfp-score": {}, metrics: {}, financials: {}, "max-offer": {}, withheld: { reason: "expenses-not-provided", message: withheldMsg } } }), "analyze_deal", dealArgs);
+  assert(wAnalyze.includes("**Withheld:** " + withheldMsg), "analyze_deal prints the API's withheld message");
+  const rcArgs = { "monthly-income": 10000, units: 10, targets: { "cap-rate": 7 } };
+  const wRc = await callMock((res) => json(res, { success: true, data: { "max-prices": { by_cap_rate: null }, "binding-constraint": null, "max-offer-price": null, reason: "expenses-not-provided", withheld: { reason: "expenses-not-provided", message: withheldMsg } } }), "reverse_calc", rcArgs);
+  assert(wRc.includes("**Withheld:** " + withheldMsg) && wRc.includes("| cap_rate | Withheld |") && !wRc.includes("Unsolvable") && !wRc.includes("Binding constraint"), "reverse_calc shows Withheld, not Unsolvable or a null binding constraint");
+  const zeroRc = await callMock((res) => json(res, { success: true, data: { "max-prices": { by_cap_rate: 0 }, "binding-constraint": "cap-rate", "max-offer-price": 0 } }), "reverse_calc", rcArgs);
+  assert(zeroRc.includes("| cap_rate | $0 |") && !zeroRc.includes("Unsolvable"), "reverse_calc shows a real zero price as $0, not Unsolvable");
+
   // Clean up
   proc.kill();
 

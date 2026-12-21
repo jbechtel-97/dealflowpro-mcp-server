@@ -6,6 +6,7 @@
   "main": "index.js",
   "type": "module",
   "bin": "./index.js",
+  "files": ["index.js", "README.md", "LICENSE", "CHANGELOG.md"],
   "scripts": {
     "start": "node index.js",
     "test": "node test.js"
