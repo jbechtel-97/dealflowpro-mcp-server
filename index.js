@@ -55,7 +55,12 @@ async function callApi(endpoint, body) {
   }
 
   // An outage or edge error page is HTML, not JSON: say the service is unavailable instead of a parse error.
-  const raw = await response.text();
+  let raw;
+  try {
+    raw = await response.text();
+  } catch {
+    throw new Error(`DFP API unavailable (connection lost, status ${response.status})`);
+  }
   let data;
   try {
     data = JSON.parse(raw);

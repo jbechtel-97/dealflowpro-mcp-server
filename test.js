@@ -235,6 +235,8 @@ async function runTests() {
         JSON.stringify(c?.inputSchema?.required || []) === JSON.stringify(t.inputSchema.required || []),
       `server card input keys and required list for "${t.name}" match tools/list`
     );
+    const noDesc = (o) => JSON.stringify(o, (k, v) => (k === "description" ? undefined : v));
+    assert(noDesc(c?.inputSchema) === noDesc(t.inputSchema), `server card schema types, enums and bounds for "${t.name}" match tools/list`);
   }
 
   // callApi / formatters against a mock API: an HTML error page, and the API's withheld reason
@@ -267,6 +269,10 @@ async function runTests() {
 
   const html503 = await callMock((res) => { res.statusCode = 503; res.setHeader("content-type", "text/html"); res.end("<!DOCTYPE html><html>down</html>"); }, "score_deal", dealArgs);
   assert(html503.includes("DFP API unavailable (status 503)") && !html503.includes("DOCTYPE") && !/not valid JSON/i.test(html503), "an HTML 503 page reads as 'unavailable (status 503)', not a JSON parse error");
+  const dropped = await callMock((res) => { res.socket.destroy(); }, "score_deal", dealArgs);
+  assert(dropped.includes("DFP API unavailable (network error)"), "a dropped connection reads as 'unavailable (network error)'");
+  const cutBody = await callMock((res) => { res.statusCode = 200; res.setHeader("content-type", "application/json"); res.setHeader("content-length", "500"); res.write("{"); setTimeout(() => res.socket.destroy(), 20); }, "score_deal", dealArgs);
+  assert(cutBody.includes("DFP API unavailable") && !cutBody.includes("TypeError"), "a connection lost while reading the body reads as 'unavailable', not a raw TypeError");
   const objErr = await callMock((res) => json(res, { success: false, error: { code: "x", detail: 1 } }, 400), "score_deal", dealArgs);
   assert(!objErr.includes("[object Object]"), "an error object without a message is not printed as [object Object]");
 
