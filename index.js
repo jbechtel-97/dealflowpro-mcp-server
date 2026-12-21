@@ -58,8 +58,9 @@ async function callApi(endpoint, body) {
   let raw;
   try {
     raw = await response.text();
-  } catch {
-    throw new Error(`DFP API unavailable (connection lost, status ${response.status})`);
+  } catch (err) {
+    const why = err && err.name === "TimeoutError" ? `no answer within ${API_TIMEOUT_MS / 1000}s` : "connection lost";
+    throw new Error(`DFP API unavailable (${why}, status ${response.status})`);
   }
   let data;
   try {
