@@ -28,7 +28,7 @@ Ask Claude naturally and it calls the right tool:
 | `reverse_calc` | Max offer price from target returns (cap rate, CoC, DSCR, IRR) and an optional price-per-unit ceiling |
 | `market_data` | Flood zone, mapped wetlands, neighborhood income vs state median, rent burden, job growth for any US address |
 
-Tool inputs use hyphen names: `purchase-price`, `units`, `monthly-income`, `monthly-expenses`, `monthly-capex`, `property-address`, `year-built`, `income-source`, `expense-source`, and for `reverse_calc` targets `cap-rate`, `cash-on-cash`, `price-per-unit`, `dscr`, `irr`. The REST API uses hyphen keys in requests and responses too (for example `dfp-score`, `going-in-cap-rate`, `max-offer-price`); the old underscore request spellings still work server-side but are deprecated.
+Tool inputs use hyphen names: `purchase-price`, `units`, `monthly-income`, `monthly-expenses`, `monthly-capex`, `property-address`, `year-built`, `income-source`, `expense-source`, and for `reverse_calc` targets `cap-rate`, `cash-on-cash`, `price-per-unit`, `dscr`, `irr`. The REST API uses hyphen keys in requests and responses too (for example `dfp-score`, `going-in-cap-rate`, `max-offer-price`); the old underscore request spellings are no longer accepted: a request that sends one is refused with a 400 naming the hyphen key to use.
 
 Nothing is assumed for you. If you omit `monthly-expenses`, NOI and the ratios built on it are withheld, with the reason (a typed `0` is a value). Omitted underwriting assumptions use your account's saved assumptions; if your account has not set one the analysis needs, the API returns 422 `missing_inputs` and the tool lists each missing input and what it withholds.
 

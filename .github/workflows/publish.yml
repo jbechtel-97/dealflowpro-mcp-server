@@ -9,20 +9,39 @@ on:
 
 jobs:
   publish:
+    # Only the reviewed main branch publishes; a release tag must also match package.json.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write  # required for both npm provenance and MCP Registry OIDC
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      - name: Release commit must be on main
+        if: github.event_name == 'release'
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::release commit $GITHUB_SHA is not on main"; exit 1
+          fi
       - run: npm ci
       - run: npm test
+      - name: Release tag must match package.json
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "${TAG#v}" != "$v" ]; then
+            echo "::error::release tag $TAG does not match package.json version $v"; exit 1
+          fi
 
       # npm Trusted Publishing (OIDC): no NPM_TOKEN secret, so nothing to rotate or expire.
       # npm 2026-10-06: granular tokens that bypass 2FA and publish directly are being

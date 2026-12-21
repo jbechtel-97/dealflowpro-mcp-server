@@ -19,8 +19,10 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { createRequire } from "module";
 
-const MCP_VERSION = "1.6.1";
+// One version source: package.json (the User-Agent and the server version both read it).
+const MCP_VERSION = createRequire(import.meta.url)("./package.json").version;
 const USER_AGENT = `dealflowpro-mcp/${MCP_VERSION}`;
 
 const API_KEY = process.env.DFP_API_KEY;
@@ -32,25 +34,48 @@ if (!API_KEY) {
   process.exit(1);
 }
 
+const API_TIMEOUT_MS = 60000;
+
 async function callApi(endpoint, body) {
-  const response = await fetch(`${API_BASE}/api/v1/${endpoint}`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${API_KEY}`,
-      "Content-Type": "application/json",
-      "User-Agent": USER_AGENT,
-    },
-    body: JSON.stringify(body),
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE}/api/v1/${endpoint}`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${API_KEY}`,
+        "Content-Type": "application/json",
+        "User-Agent": USER_AGENT,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const why = err && err.name === "TimeoutError" ? `no answer within ${API_TIMEOUT_MS / 1000}s` : "network error";
+    throw new Error(`DFP API unavailable (${why})`);
+  }
 
-  const data = await response.json();
+  // An outage or edge error page is HTML, not JSON: say the service is unavailable instead of a parse error.
+  let raw;
+  try {
+    raw = await response.text();
+  } catch (err) {
+    const why = err && err.name === "TimeoutError" ? `no answer within ${API_TIMEOUT_MS / 1000}s` : "connection lost";
+    throw new Error(`DFP API unavailable (${why}, status ${response.status})`);
+  }
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error(`DFP API unavailable (status ${response.status})`);
+  }
 
-  if (!response.ok || !data.success) {
-    if (data.error && data.error.code === "missing_inputs") {
+  if (!response.ok || !data || !data.success) {
+    if (data && data.error && data.error.code === "missing_inputs") {
       throw new Error(formatMissingInputs(data.error, response.status));
     }
-    const errorMsg = data.error?.message || data.error || "API call failed";
-    throw new Error(`DFP API error (${response.status}): ${errorMsg}`);
+    const err = data && data.error;
+    const errMsg = err && typeof err === "object" ? (err.message ?? JSON.stringify(err)) : (err || "API call failed");
+    throw new Error(`DFP API error (${response.status}): ${String(errMsg)}`);
   }
 
   return data;
@@ -74,6 +99,16 @@ function formatMissingInputs(err, status) {
     }
   }
   return msg;
+}
+
+/** The API names why figures are null (no expenses given, negative exit NOI). Print it first so a null is never read as "cannot be solved". */
+function withheldLine(result) {
+  const d = (result && result.data) || {};
+  const w = d.withheld || (result && result.withheld);
+  const msg = w && (w.message || w.reason);
+  if (msg) return `**Withheld:** ${msg}\n\n`;
+  if (d.reason) return `**Withheld:** ${String(d.reason).replace(/-/g, " ")}\n\n`;
+  return "";
 }
 
 function formatCurrency(n) {
@@ -106,6 +141,7 @@ function formatAnalysisResult(data) {
   const mo = d["max-offer"] || {};
 
   let result = `## Deal Analysis Results\n\n`;
+  result += withheldLine(data);
   result += `**DFP Score: ${s.score ?? "N/A"}/100 (${s.band?.label ?? "N/A"})**\n\n`;
 
   result += `### Key Metrics\n`;
@@ -195,7 +231,7 @@ function exitLine(u) {
 // Create MCP server
 const server = new McpServer({
   name: "DealFlowPro",
-  version: "1.7.3",
+  version: MCP_VERSION,
 });
 
 // Tool: analyze_deal
@@ -296,6 +332,7 @@ server.registerTool(
     const km = d["key-metrics"] || {};
 
     let text = `## DFP Score: ${s.score ?? "N/A"}/100 (${s.band?.label ?? "N/A"})\n\n`;
+    text += withheldLine(result);
     text += `| Metric | Value |\n|--------|-------|\n`;
     text += `| Cap Rate | ${formatPercent(km["cap-rate"])} |\n`;
     text += `| DSCR | ${km.dscr ?? "N/A"} |\n`;
@@ -353,14 +390,15 @@ server.registerTool(
     const d = result.data;
 
     let text = `## Max Offer Price: ${formatCurrency(d["max-offer-price"])}\n\n`;
+    text += withheldLine(result);
     text += capexLine(d["assumptions-used"]) + exitLine(d["assumptions-used"]);
-    text += `**Binding constraint: ${d["binding-constraint"]}**\n`;
+    if (d["binding-constraint"] != null) text += `**Binding constraint: ${d["binding-constraint"]}**\n`;
     if (d["price-per-unit"]) text += `Price per unit: ${formatCurrency(d["price-per-unit"])}\n`;
     text += `\n`;
 
     text += `| Target Metric | Max Price |\n|---------------|----------|\n`;
     for (const [key, val] of Object.entries(d["max-prices"] || {})) {
-      text += `| ${key.replace(/^by[-_]/, "")} | ${val ? formatCurrency(val) : "Unsolvable"} |\n`;
+      text += `| ${key.replace(/^by[-_]/, "")} | ${val != null ? formatCurrency(val) : (d.withheld || d.reason ? "Withheld" : "Unsolvable")} |\n`;
     }
 
     return { content: [{ type: "text", text }] };
