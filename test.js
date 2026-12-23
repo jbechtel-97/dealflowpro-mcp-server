@@ -222,6 +222,8 @@ async function runTests() {
   const pkgVersion = readJson("package.json").version;
   assert(readJson("manifest.json").version === pkgVersion, "manifest.json version matches package.json");
   assert(readJson("server.json").version === pkgVersion && readJson("server.json").packages[0].version === pkgVersion, "server.json versions match package.json");
+  const changelogTop = (readFileSync(join(__dirname, "CHANGELOG.md"), "utf8").match(/^## \[([^\]]+)\]/m) || [])[1];
+  assert(changelogTop === pkgVersion, "CHANGELOG.md's newest entry is the package.json version (" + changelogTop + " vs " + pkgVersion + ")");
   const card = readJson(".well-known/mcp/server-card.json");
   assert(card.serverInfo.version === pkgVersion, "server card version matches package.json");
   assert(

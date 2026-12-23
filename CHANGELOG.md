@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.7.4] - 2026-12-23
+
+### Fixed
+- A request that gets no answer within 60 seconds now fails with a clear "no answer within 60s" message instead of hanging, and an outage or HTML error page reads "DFP API unavailable" instead of a JSON parse error.
+- When the API withholds an answer, the output says so on a `**Withheld:**` line.
+- The npm package ships only `index.js`, `README.md`, `LICENSE` and `CHANGELOG.md`.
+
 ## [1.7.3] - 2026-12-16
 
 ### Fixed
