@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.7.5] - 2026-12-24
+
+### Fixed
+- `analyze_deal` now shows the max offer section when no price passes, and says so, instead of leaving it out.
+- `market_data` uses a ZIP given in the `zip` field.
+
 ## [1.7.4] - 2026-12-23
 
 ### Fixed
