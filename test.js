@@ -289,6 +289,9 @@ async function runTests() {
   const zeroRc = await callMock((res) => json(res, { success: true, data: { "max-prices": { by_cap_rate: 0 }, "binding-constraint": "cap-rate", "max-offer-price": 0 } }), "reverse_calc", rcArgs);
   assert(zeroRc.includes("| cap_rate | $0 |") && !zeroRc.includes("Unsolvable"), "reverse_calc shows a real zero price as $0, not Unsolvable");
 
+  const noPrice = await callMock((res) => json(res, { success: true, data: { "dfp-score": {}, metrics: {}, financials: {}, "max-offer": { "binding-price": 0, "binding-key": "dscr", metrics: { dscr: { label: "DSCR", threshold: "1.25x", "max-price": 0, note: "Fails DSCR at any price" } } } } }), "analyze_deal", dealArgs);
+  assert(noPrice.includes("**No price works**") && noPrice.includes("Fails DSCR at any price"), "analyze_deal says when no price passes");
+
   // Clean up
   proc.kill();
 
