@@ -164,13 +164,15 @@ function formatAnalysisResult(data) {
   result += capexLine(d["assumptions-used"]);
   result += exitLine(d["assumptions-used"]);
 
-  if (mo["binding-price"]) {
+  if (mo["binding-price"] != null) {
+    // 0 or less is the engine saying no price passes: a warning the reader needs, not a price.
+    const price = (v, note) => (v > 0 ? formatCurrency(v) : note || "No price works");
     result += `### Max Offer Price\n`;
-    result += `**${formatCurrency(mo["binding-price"])}** (binding constraint: ${mo["binding-key"]})\n\n`;
+    result += `**${price(mo["binding-price"])}** (binding constraint: ${mo["binding-key"]})\n\n`;
     if (mo.metrics) {
       result += `| Constraint | Max Price |\n|------------|----------|\n`;
       for (const [key, val] of Object.entries(mo.metrics)) {
-        result += `| ${val.label} (${val.threshold}) | ${formatCurrency((val["max-price"] ?? val.maxPrice))} |\n`;
+        result += `| ${val.label} (${val.threshold}) | ${price(val["max-price"] ?? val.maxPrice, val.note)} |\n`;
       }
       result += `\n`;
     }
@@ -426,7 +428,9 @@ server.registerTool(
     },
   },
   async (params) => {
-    const result = await callApi("market", { address: params.address, zip: params.zip || "" });
+    // The API reads only the address, so a ZIP given on its own has to travel inside it.
+    const address = params.zip && !params.address.includes(params.zip) ? `${params.address} ${params.zip}` : params.address;
+    const result = await callApi("market", { address });
     const d = result.data;
 
     let text = `## Market Data: ${d.address}\n\n`;
