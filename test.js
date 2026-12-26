@@ -301,6 +301,9 @@ async function runTests() {
   await callMock((res, body) => { sentBody = body; json(res, mkt); }, "market_data", { address: "5 Main St, New York, NY 10001", zip: "10001" });
   assert(JSON.parse(sentBody).address === "5 Main St, New York, NY 10001", "market_data does not repeat a ZIP already in the address");
 
+  const html200 = await callMock((res) => { res.statusCode = 200; res.setHeader("content-type", "text/html"); res.end("<html>login</html>"); }, "score_deal", dealArgs);
+  assert(html200.includes("is not JSON (status 200)") && !html200.includes("unavailable"), "a non-JSON 200 is reported as a changed response, not an outage");
+
   const noPrice = await callMock((res) => json(res, { success: true, data: { "dfp-score": {}, metrics: {}, financials: {}, "max-offer": { "binding-price": 0, "binding-key": "dscr", metrics: { dscr: { label: "DSCR", threshold: "1.25x", "max-price": 0, note: "Fails DSCR at any price" } } } } }), "analyze_deal", dealArgs);
   assert(noPrice.includes("**No price works**") && noPrice.includes("Fails DSCR at any price"), "analyze_deal says when no price passes");
 

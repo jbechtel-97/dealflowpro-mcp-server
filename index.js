@@ -66,6 +66,8 @@ async function callApi(endpoint, body) {
   try {
     data = JSON.parse(raw);
   } catch {
+    // A 2xx whose body is not JSON is a changed or intercepted response, not an outage: say so.
+    if (response.ok) throw new Error(`DFP API returned a response that is not JSON (status ${response.status}); the API format may have changed`);
     throw new Error(`DFP API unavailable (status ${response.status})`);
   }
 
