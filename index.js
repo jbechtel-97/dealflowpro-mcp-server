@@ -392,7 +392,8 @@ server.registerTool(
     const d = result.data;
 
     const maxOffer = d["max-offer-price"];
-    let text = `## Max Offer Price: ${maxOffer < 0 ? "No price works" : formatCurrency(maxOffer)}\n\n`;
+    const heading = maxOffer == null ? (d.withheld || d.reason ? "Withheld" : "Unsolvable") : maxOffer < 0 ? "No price works" : formatCurrency(maxOffer);
+    let text = `## Max Offer Price: ${heading}\n\n`;
     text += withheldLine(result);
     text += capexLine(d["assumptions-used"]) + exitLine(d["assumptions-used"]);
     if (d["binding-constraint"] != null) text += `**Binding constraint: ${d["binding-constraint"]}**\n`;

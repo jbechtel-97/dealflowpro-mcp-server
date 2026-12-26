@@ -292,6 +292,8 @@ async function runTests() {
   const negRc = await callMock((res) => json(res, { success: true, data: { "max-prices": { by_cap_rate: -250000 }, "binding-constraint": "cap-rate", "max-offer-price": -250000 } }), "reverse_calc", rcArgs);
   assert(negRc.includes("## Max Offer Price: No price works") && negRc.includes("| cap_rate | No price works |") && !negRc.includes("$-"), "reverse_calc says No price works for a negative price, never $-250,000");
 
+  assert(wRc.includes("## Max Offer Price: Withheld") && !wRc.includes("## Max Offer Price: N/A"), "reverse_calc heading says Withheld, not N/A, when the price is withheld");
+
   const noPrice = await callMock((res) => json(res, { success: true, data: { "dfp-score": {}, metrics: {}, financials: {}, "max-offer": { "binding-price": 0, "binding-key": "dscr", metrics: { dscr: { label: "DSCR", threshold: "1.25x", "max-price": 0, note: "Fails DSCR at any price" } } } } }), "analyze_deal", dealArgs);
   assert(noPrice.includes("**No price works**") && noPrice.includes("Fails DSCR at any price"), "analyze_deal says when no price passes");
 
