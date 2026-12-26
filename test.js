@@ -294,6 +294,13 @@ async function runTests() {
 
   assert(wRc.includes("## Max Offer Price: Withheld") && !wRc.includes("## Max Offer Price: N/A"), "reverse_calc heading says Withheld, not N/A, when the price is withheld");
 
+  let sentBody = "";
+  const mkt = { success: true, data: { address: "x", "flood-zone": {}, "neighborhood-income": {}, "job-growth": {} } };
+  await callMock((res, body) => { sentBody = body; json(res, mkt); }, "market_data", { address: "100012 Main St, Springfield, IL", zip: "10001" });
+  assert(JSON.parse(sentBody).address === "100012 Main St, Springfield, IL 10001", "market_data appends a ZIP that only appears inside a longer number");
+  await callMock((res, body) => { sentBody = body; json(res, mkt); }, "market_data", { address: "5 Main St, New York, NY 10001", zip: "10001" });
+  assert(JSON.parse(sentBody).address === "5 Main St, New York, NY 10001", "market_data does not repeat a ZIP already in the address");
+
   const noPrice = await callMock((res) => json(res, { success: true, data: { "dfp-score": {}, metrics: {}, financials: {}, "max-offer": { "binding-price": 0, "binding-key": "dscr", metrics: { dscr: { label: "DSCR", threshold: "1.25x", "max-price": 0, note: "Fails DSCR at any price" } } } } }), "analyze_deal", dealArgs);
   assert(noPrice.includes("**No price works**") && noPrice.includes("Fails DSCR at any price"), "analyze_deal says when no price passes");
 

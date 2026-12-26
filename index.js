@@ -431,7 +431,8 @@ server.registerTool(
   },
   async (params) => {
     // The API reads only the address, so a ZIP given on its own has to travel inside it.
-    const address = params.zip && !params.address.includes(params.zip) ? `${params.address} ${params.zip}` : params.address;
+    const zipInAddress = params.zip && new RegExp(`(?<!\\d)${params.zip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d)`).test(params.address);
+    const address = params.zip && !zipInAddress ? `${params.address} ${params.zip}` : params.address;
     const result = await callApi("market", { address });
     const d = result.data;
 
