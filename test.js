@@ -243,7 +243,7 @@ async function runTests() {
 
   // callApi / formatters against a mock API: an HTML error page, and the API's withheld reason
   const callMock = async (handler, toolName, args) => {
-    const api = createServer((req, res) => { req.resume(); handler(res); });
+    const api = createServer((req, res) => { let body = ""; req.on("data", (c) => (body += c)); req.on("end", () => handler(res, body)); });
     await new Promise((r) => api.listen(0, "127.0.0.1", r));
     const p = spawn("node", [SERVER_PATH], { env: { ...process.env, DFP_API_KEY: "test_dummy_key", DFP_API_URL: `http://127.0.0.1:${api.address().port}` }, stdio: ["pipe", "pipe", "pipe"] });
     let out = "";
@@ -288,6 +288,9 @@ async function runTests() {
   assert(wRc.includes("**Withheld:** " + withheldMsg) && wRc.includes("| cap_rate | Withheld |") && !wRc.includes("Unsolvable") && !wRc.includes("Binding constraint"), "reverse_calc shows Withheld, not Unsolvable or a null binding constraint");
   const zeroRc = await callMock((res) => json(res, { success: true, data: { "max-prices": { by_cap_rate: 0 }, "binding-constraint": "cap-rate", "max-offer-price": 0 } }), "reverse_calc", rcArgs);
   assert(zeroRc.includes("| cap_rate | $0 |") && !zeroRc.includes("Unsolvable"), "reverse_calc shows a real zero price as $0, not Unsolvable");
+
+  const negRc = await callMock((res) => json(res, { success: true, data: { "max-prices": { by_cap_rate: -250000 }, "binding-constraint": "cap-rate", "max-offer-price": -250000 } }), "reverse_calc", rcArgs);
+  assert(negRc.includes("## Max Offer Price: No price works") && negRc.includes("| cap_rate | No price works |") && !negRc.includes("$-"), "reverse_calc says No price works for a negative price, never $-250,000");
 
   const noPrice = await callMock((res) => json(res, { success: true, data: { "dfp-score": {}, metrics: {}, financials: {}, "max-offer": { "binding-price": 0, "binding-key": "dscr", metrics: { dscr: { label: "DSCR", threshold: "1.25x", "max-price": 0, note: "Fails DSCR at any price" } } } } }), "analyze_deal", dealArgs);
   assert(noPrice.includes("**No price works**") && noPrice.includes("Fails DSCR at any price"), "analyze_deal says when no price passes");

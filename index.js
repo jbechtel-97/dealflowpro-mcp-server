@@ -391,7 +391,8 @@ server.registerTool(
     const result = await callApi("reverse-calc", body);
     const d = result.data;
 
-    let text = `## Max Offer Price: ${formatCurrency(d["max-offer-price"])}\n\n`;
+    const maxOffer = d["max-offer-price"];
+    let text = `## Max Offer Price: ${maxOffer < 0 ? "No price works" : formatCurrency(maxOffer)}\n\n`;
     text += withheldLine(result);
     text += capexLine(d["assumptions-used"]) + exitLine(d["assumptions-used"]);
     if (d["binding-constraint"] != null) text += `**Binding constraint: ${d["binding-constraint"]}**\n`;
@@ -400,7 +401,7 @@ server.registerTool(
 
     text += `| Target Metric | Max Price |\n|---------------|----------|\n`;
     for (const [key, val] of Object.entries(d["max-prices"] || {})) {
-      text += `| ${key.replace(/^by[-_]/, "")} | ${val != null ? formatCurrency(val) : (d.withheld || d.reason ? "Withheld" : "Unsolvable")} |\n`;
+      text += `| ${key.replace(/^by[-_]/, "")} | ${val != null ? (val < 0 ? "No price works" : formatCurrency(val)) : (d.withheld || d.reason ? "Withheld" : "Unsolvable")} |\n`;
     }
 
     return { content: [{ type: "text", text }] };
