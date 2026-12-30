@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.7.6] - 2026-12-30
 
 ### Fixed
 - `reverse_calc` says "No price works" for a negative or zero max price, the same as `analyze_deal`; a missing max price in `analyze_deal` reads N/A.
