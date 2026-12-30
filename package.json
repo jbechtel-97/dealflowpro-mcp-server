@@ -9,7 +9,8 @@
   "files": ["index.js", "README.md", "LICENSE", "CHANGELOG.md"],
   "scripts": {
     "start": "node index.js",
-    "test": "node test.js"
+    "test": "node test.js",
+    "version": "node scripts/sync-version.js && git add manifest.json server.json .well-known/mcp/server-card.json"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
