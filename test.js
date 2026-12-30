@@ -222,7 +222,7 @@ async function runTests() {
   const pkgVersion = readJson("package.json").version;
   assert(readJson("manifest.json").version === pkgVersion, "manifest.json version matches package.json");
   assert(readJson("server.json").version === pkgVersion && readJson("server.json").packages[0].version === pkgVersion, "server.json versions match package.json");
-  const changelogTop = (readFileSync(join(__dirname, "CHANGELOG.md"), "utf8").match(/^## \[([^\]]+)\]/m) || [])[1];
+  const changelogTop = (readFileSync(join(__dirname, "CHANGELOG.md"), "utf8").match(/^## \[(?!Unreleased\])([^\]]+)\]/m) || [])[1]; // an [Unreleased] section above it is allowed
   assert(changelogTop === pkgVersion, "CHANGELOG.md's newest entry is the package.json version (" + changelogTop + " vs " + pkgVersion + ")");
   const card = readJson(".well-known/mcp/server-card.json");
   assert(card.serverInfo.version === pkgVersion, "server card version matches package.json");
@@ -287,7 +287,7 @@ async function runTests() {
   const wRc = await callMock((res) => json(res, { success: true, data: { "max-prices": { by_cap_rate: null }, "binding-constraint": null, "max-offer-price": null, reason: "expenses-not-provided", withheld: { reason: "expenses-not-provided", message: withheldMsg } } }), "reverse_calc", rcArgs);
   assert(wRc.includes("**Withheld:** " + withheldMsg) && wRc.includes("| cap_rate | Withheld |") && !wRc.includes("Unsolvable") && !wRc.includes("Binding constraint"), "reverse_calc shows Withheld, not Unsolvable or a null binding constraint");
   const zeroRc = await callMock((res) => json(res, { success: true, data: { "max-prices": { by_cap_rate: 0 }, "binding-constraint": "cap-rate", "max-offer-price": 0 } }), "reverse_calc", rcArgs);
-  assert(zeroRc.includes("| cap_rate | $0 |") && !zeroRc.includes("Unsolvable"), "reverse_calc shows a real zero price as $0, not Unsolvable");
+  assert(zeroRc.includes("| cap_rate | No price works |") && zeroRc.includes("## Max Offer Price: No price works") && !zeroRc.includes("Unsolvable"), "reverse_calc treats a $0 max price like analyze_deal does: No price works, not Unsolvable");
 
   const negRc = await callMock((res) => json(res, { success: true, data: { "max-prices": { by_cap_rate: -250000 }, "binding-constraint": "cap-rate", "max-offer-price": -250000 } }), "reverse_calc", rcArgs);
   assert(negRc.includes("## Max Offer Price: No price works") && negRc.includes("| cap_rate | No price works |") && !negRc.includes("$-"), "reverse_calc says No price works for a negative price, never $-250,000");
@@ -306,6 +306,9 @@ async function runTests() {
 
   const noPrice = await callMock((res) => json(res, { success: true, data: { "dfp-score": {}, metrics: {}, financials: {}, "max-offer": { "binding-price": 0, "binding-key": "dscr", metrics: { dscr: { label: "DSCR", threshold: "1.25x", "max-price": 0, note: "Fails DSCR at any price" } } } } }), "analyze_deal", dealArgs);
   assert(noPrice.includes("**No price works**") && noPrice.includes("Fails DSCR at any price"), "analyze_deal says when no price passes");
+
+  const missingPrice = await callMock((res) => json(res, { success: true, data: { "dfp-score": {}, metrics: {}, financials: {}, "max-offer": { "binding-price": 900000, "binding-key": "dscr", metrics: { dscr: { label: "DSCR", threshold: "1.25x" } } } } }), "analyze_deal", dealArgs);
+  assert(missingPrice.includes("| DSCR (1.25x) | N/A |") && !missingPrice.includes("| DSCR (1.25x) | No price works |"), "analyze_deal shows a missing max price as N/A, not No price works");
 
   // Clean up
   proc.kill();

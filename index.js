@@ -118,6 +118,13 @@ function formatCurrency(n) {
   return "$" + Math.round(n).toLocaleString("en-US");
 }
 
+// One rule for a max offer price in every tool: a missing value is N/A, 0 or less is the engine
+// saying no price passes (a warning, not a price), anything else is dollars.
+function formatMaxPrice(v, note) {
+  if (typeof v !== "number" || Number.isNaN(v)) return "N/A";
+  return v > 0 ? formatCurrency(v) : note || "No price works";
+}
+
 function formatPercent(n) {
   if (n == null) return "N/A";
   return n.toFixed(2) + "%";
@@ -167,8 +174,7 @@ function formatAnalysisResult(data) {
   result += exitLine(d["assumptions-used"]);
 
   if (mo["binding-price"] != null) {
-    // 0 or less is the engine saying no price passes: a warning the reader needs, not a price.
-    const price = (v, note) => (v > 0 ? formatCurrency(v) : note || "No price works");
+    const price = formatMaxPrice;
     result += `### Max Offer Price\n`;
     result += `**${price(mo["binding-price"])}** (binding constraint: ${mo["binding-key"]})\n\n`;
     if (mo.metrics) {
@@ -394,7 +400,7 @@ server.registerTool(
     const d = result.data;
 
     const maxOffer = d["max-offer-price"];
-    const heading = maxOffer == null ? (d.withheld || d.reason ? "Withheld" : "Unsolvable") : maxOffer < 0 ? "No price works" : formatCurrency(maxOffer);
+    const heading = maxOffer == null ? (d.withheld || d.reason ? "Withheld" : "Unsolvable") : formatMaxPrice(maxOffer);
     let text = `## Max Offer Price: ${heading}\n\n`;
     text += withheldLine(result);
     text += capexLine(d["assumptions-used"]) + exitLine(d["assumptions-used"]);
@@ -404,7 +410,7 @@ server.registerTool(
 
     text += `| Target Metric | Max Price |\n|---------------|----------|\n`;
     for (const [key, val] of Object.entries(d["max-prices"] || {})) {
-      text += `| ${key.replace(/^by[-_]/, "")} | ${val != null ? (val < 0 ? "No price works" : formatCurrency(val)) : (d.withheld || d.reason ? "Withheld" : "Unsolvable")} |\n`;
+      text += `| ${key.replace(/^by[-_]/, "")} | ${val != null ? formatMaxPrice(val) : (d.withheld || d.reason ? "Withheld" : "Unsolvable")} |\n`;
     }
 
     return { content: [{ type: "text", text }] };

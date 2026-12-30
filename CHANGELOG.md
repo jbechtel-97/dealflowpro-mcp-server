@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- `reverse_calc` says "No price works" for a negative or zero max price, the same as `analyze_deal`; a missing max price in `analyze_deal` reads N/A.
+- `reverse_calc` heading says "Withheld" when the API withholds the price.
+- `market_data` merges a separate ZIP only when it is not already a whole number in the address.
+- A 200 response that is not JSON is reported as a changed response, not an outage.
+
 ## [1.7.5] - 2026-12-24
 
 ### Fixed
